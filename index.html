@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الاختبارات</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<!-- ============ 1) رمز القروب ============
+     اتركه فارغا في البداية. افتح التطبيق من القروب، وانسخ الرمز
+     الذي يظهر أسفل الصفحة، وضعه بين علامتي التنصيص. -->
+<script>
+var GROUP_CODE = "";
+</script>
+
+<!-- ============ 2) الأسئلة ============
+     #  اسم الاختبار
+     ؟  السؤال
+     -  خيار خاطئ
+     *  الخيار الصحيح
+     =  شرح الإجابة (اختياري) -->
+<script type="text/plain" id="questions">
+# اختبار تجريبي 1
+؟ ما عاصمة المملكة العربية السعودية؟
+- جدة
+* الرياض
+- الدمام
+- أبها
+= الرياض هي العاصمة وأكبر مدن المملكة.
+
+؟ كم ناتج 7 × 8؟
+- 54
+- 64
+* 56
+- 48
+
+# اختبار تجريبي 2
+؟ ما الكوكب الأقرب إلى الشمس؟
+* عطارد
+- الزهرة
+- المريخ
+= ترتيب الكواكب من الشمس: عطارد ثم الزهرة ثم الأرض ثم المريخ.
+
+؟ ما الغاز الذي تمتصه النباتات في البناء الضوئي؟
+- الأكسجين
+* ثاني أكسيد الكربون
+- النيتروجين
+</script>
+
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--text:var(--tg-theme-text-color,#17212b);
+--card:var(--tg-theme-secondary-bg-color,#eff2f5);--btn:var(--tg-theme-button-color,#2481cc);
+--btnt:var(--tg-theme-button-text-color,#fff)}
+*{box-sizing:border-box}
+body,button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:var(--bg);color:var(--text);font:18px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif}
+main{max-width:560px;margin:auto;padding:20px 16px 40px}
+h1{font-size:24px;line-height:1.5;margin:4px 0 20px}
+button{font:inherit;color:inherit;width:100%;text-align:start;padding:13px 16px;margin:0 0 10px;
+border:2px solid transparent;border-radius:12px;background:var(--card);cursor:pointer}
+button:disabled{cursor:default;opacity:1;color:inherit}
+button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
+.main{background:var(--btn);color:var(--btnt);text-align:center;font-weight:700;margin-top:14px}
+.right{background:#1f8a4c!important;color:#fff!important}
+.wrong{background:#c63a3a!important;color:#fff!important}
+.note{font-size:16px;margin:14px 0}
+.small{font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(function () {
+  var app = document.getElementById("app");
+  var tg = window.Telegram && window.Telegram.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+  var code = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.chat_instance) || "");
+
+  function parse(text) {
+    var quizzes = [], quiz, q;
+    text.split("\n").forEach(function (line) {
+      line = line.trim();
+      if (!line) return;
+      var mark = line[0], body = line.slice(1).trim();
+      if (mark === "#") { quiz = { name: body, items: [] }; quizzes.push(quiz); q = null; }
+      else if ((mark === "؟" || mark === "?") && quiz) { q = { text: body, options: [], note: "" }; quiz.items.push(q); }
+      else if ((mark === "-" || mark === "*") && q) q.options.push({ text: body, ok: mark === "*" });
+      else if (mark === "=" && q) q.note = body;
+    });
+    return quizzes;
+  }
+
+  function add(tag, text, cls, click) {
+    var el = document.createElement(tag);
+    el.textContent = text;
+    if (cls) el.className = cls;
+    if (click) el.onclick = click;
+    app.appendChild(el);
+    return el;
+  }
+  function clear() { app.textContent = ""; window.scrollTo(0, 0); }
+
+  ["copy", "cut", "contextmenu"].forEach(function (name) {
+    document.addEventListener(name, function (e) {
+      if (!e.target.closest || !e.target.closest(".small")) e.preventDefault();
+    });
+  });
+
+  var quizzes = parse(document.getElementById("questions").textContent);
+
+  function home() {
+    clear();
+    add("h1", "اختر الاختبار");
+    quizzes.forEach(function (z) {
+      add("button", z.name, "", function () { ask(z, 0); });
+    });
+    if (!GROUP_CODE && code) {
+      add("p", "رمز القروب (للمشرف):", "note");
+      add("div", code, "small");
+    }
+  }
+
+  function ask(z, i) {
+    clear();
+    var q = z.items[i];
+    if (!q) return done(z);
+    add("div", "السؤال " + (i + 1) + " من " + z.items.length, "note");
+    add("h1", q.text);
+    var buttons = q.options.map(function (o) {
+      return add("button", o.text, "", function () { answer(o); });
+    });
+    function answer(chosen) {
+      buttons.forEach(function (b, n) {
+        b.disabled = true;
+        var o = q.options[n];
+        if (o.ok) { b.className = "right"; b.textContent = "✓ " + o.text; }
+        else if (o === chosen) { b.className = "wrong"; b.textContent = "✗ " + o.text; }
+      });
+      var right = q.options.filter(function (o) { return o.ok; })[0];
+      var msg = add("div", chosen.ok ? "إجابة صحيحة" : "الجواب الصحيح: " + (right ? right.text : ""), "note");
+      msg.setAttribute("role", "status");
+      if (q.note) add("div", q.note, "note");
+      add("button", i + 1 < z.items.length ? "السؤال التالي" : "إنهاء", "main", function () { ask(z, i + 1); })
+        .scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function done(z) {
+    add("h1", "انتهى الاختبار");
+    add("button", "إعادة الاختبار", "", function () { ask(z, 0); });
+    add("button", "اختبار آخر", "main", home);
+  }
+
+  if (GROUP_CODE && code !== GROUP_CODE) add("h1", "هذا الاختبار يفتح من داخل القروب فقط.");
+  else home();
+})();
+</script>
+</body>
+</html>
