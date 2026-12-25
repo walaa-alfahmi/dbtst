@@ -6,7 +6,6 @@
 <title>الاختبارات</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-     
 <!-- ============ 1) رمز القروب ============
      اتركه فارغا في البداية. افتح التطبيق من القروب، وانسخ الرمز
      الذي يظهر أسفل الصفحة، وضعه بين علامتي التنصيص. -->
@@ -66,6 +65,10 @@ button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
 .wrong{background:#c63a3a!important;color:#fff!important}
 .note{font-size:16px;margin:14px 0}
 .small{font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+#mark{position:fixed;inset:-25%;z-index:9;pointer-events:none;overflow:hidden;opacity:.16;
+display:flex;flex-wrap:wrap;gap:34px 30px;align-content:flex-start;justify-content:center;transform:rotate(-20deg)}
+#mark div{font-size:14px;line-height:1.4;text-align:center;white-space:nowrap}
+#mark span{display:block;unicode-bidi:isolate}
 </style>
 </head>
 <body>
@@ -76,6 +79,28 @@ button:focus-visible{outline:3px solid var(--btn);outline-offset:2px}
   var tg = window.Telegram && window.Telegram.WebApp;
   if (tg) { tg.ready(); tg.expand(); }
   var code = String((tg && tg.initDataUnsafe && tg.initDataUnsafe.chat_instance) || "");
+
+  // اسم الطالب ويوزره ورقمه بخط باهت فوق الصفحة
+  var user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  if (user) {
+    var lines = [[user.first_name, user.last_name].filter(Boolean).join(" ").slice(0, 30)];
+    if (user.username) lines.push("@" + user.username);
+    lines.push("ID " + user.id);
+    var mark = document.createElement("div");
+    mark.id = "mark";
+    mark.setAttribute("aria-hidden", "true");
+    for (var k = 0; k < 150; k++) {
+      var cell = document.createElement("div");
+      lines.forEach(function (t) {
+        var line = document.createElement("span");
+        line.dir = "auto";
+        line.textContent = t;
+        cell.appendChild(line);
+      });
+      mark.appendChild(cell);
+    }
+    document.body.appendChild(mark);
+  }
 
   function parse(text) {
     var quizzes = [], quiz, q;
